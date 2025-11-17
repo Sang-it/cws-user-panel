@@ -1,6 +1,8 @@
 "use client"
 
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { Database, Monitor, Settings, Server, HardDrive, Zap } from "lucide-react"
+import React from "react"
 
 interface ResourceDetailsModalProps {
   open: boolean
@@ -8,14 +10,14 @@ interface ResourceDetailsModalProps {
   resource: any
 }
 
-const RESOURCE_ICONS: Record<string, string> = {
-  application: "🚀",
-  mongodb: "🍃",
-  postgresql: "🐘",
-  redis: "⚡",
-  mariadb: "🐬",
-  mysql: "🗄️",
-  service: "⚙️",
+const RESOURCE_ICONS: Record<string, React.ComponentType<any>> = {
+  application: Server,
+  mongodb: Database,
+  postgresql: HardDrive,
+  redis: Zap,
+  mariadb: Database,
+  mysql: Database,
+  service: Settings,
 }
 
 function formatKey(key: string): string {
@@ -74,7 +76,7 @@ export function ResourceDetailsModal({
   if (!resource) return null
 
   const resourceType = getResourceType(resource)
-  const icon = RESOURCE_ICONS[resource.type || resource.database_type?.split("-")[1]] || "📦"
+  const icon = RESOURCE_ICONS[resource.type || resource.database_type?.split("-")[1]] || Database
 
   // Get important fields to display
   const importantFields = [
@@ -105,7 +107,9 @@ export function ResourceDetailsModal({
       <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
         <DialogHeader>
           <div className="flex items-center gap-3">
-            <span className="text-3xl">{icon}</span>
+            {React.createElement(icon, {
+              className: "w-8 h-8 text-primary"
+            })}
             <div>
               <DialogTitle className="text-2xl">{resource.name}</DialogTitle>
               <p className="text-sm text-muted-foreground mt-1">{resourceType}</p>
