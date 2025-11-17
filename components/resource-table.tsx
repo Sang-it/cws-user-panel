@@ -154,8 +154,6 @@ export default function ResourceTable({ projectId, onSelectResource, refetchTrig
                             statuses[String(app.id)] = 'deploying'
                         }
                     } catch (error) {
-                        // Ignore deployment fetch errors
-                        console.warn(`Failed to fetch deployment status for app ${app.uuid}:`, error)
                     }
                 }
 

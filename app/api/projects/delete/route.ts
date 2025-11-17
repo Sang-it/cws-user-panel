@@ -26,11 +26,9 @@ export async function POST(req: NextRequest) {
     } catch (error) {
         // Get error message
         const errorMessage = error instanceof Error ? error.message : "Failed to delete project"
-        
-        console.error("Delete project error:", errorMessage)
-        
+
         // Check if error message indicates project has resources
-        if (errorMessage.toLowerCase().includes('has') || 
+        if (errorMessage.toLowerCase().includes('has') ||
             errorMessage.toLowerCase().includes('resource') ||
             errorMessage.toLowerCase().includes('application') ||
             errorMessage.toLowerCase().includes('database') ||
@@ -42,8 +40,8 @@ export async function POST(req: NextRequest) {
         }
 
         // Pass through the actual error message for better debugging
-        const responseError = errorMessage.includes('Failed') 
-            ? "Failed to delete project" 
+        const responseError = errorMessage.includes('Failed')
+            ? "Failed to delete project"
             : errorMessage
 
         return NextResponse.json(

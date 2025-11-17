@@ -4,22 +4,21 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { Label } from "@/components/ui/label"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
 import { X, Loader2, Database, Settings, Server, HardDrive, Zap } from "lucide-react"
-import { useState, useEffect } from "react"
-import React from "react"
+import React, { useState, useEffect } from "react"
 import { toast } from "sonner"
 import { apiRequest, API_ENDPOINTS } from "@/lib/api-config"
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogHeader,
-    DialogTitle,
-} from "@/components/ui/dialog"
 
 interface ResourceDetailPageProps {
-    resource: any
-    onBack: () => void
+  resource: any
+  onBack: () => void
 }
 
 const RESOURCE_ICONS: Record<string, React.ComponentType<any>> = {
@@ -127,11 +126,10 @@ export function ResourceDetailPage({
                         deployment.status === 'in_progress'
                     )
                     setDeploymentStatus(hasInProgress ? 'deploying' : null)
-                } catch (error) {
-                    console.error('Failed to fetch application data:', error)
-                    // Show error toast for data fetch failures
-                    toast.error('Failed to load application data')
-                } finally {
+        } catch (error) {
+          // Show error toast for data fetch failures
+          toast.error('Failed to load application data')
+        } finally {
                     setEnvLoading(false)
                 }
             }
@@ -201,7 +199,6 @@ export function ResourceDetailPage({
                 refreshAndGoBack()
             }
         } catch (error) {
-            // console.error(`Error ${action}ing ${resourceType}:`, error)
             toast.error(`Failed to ${action} ${resourceType}: ${error instanceof Error ? error.message : 'Unknown error'}`)
         } finally {
             setIsLoading(null)
@@ -439,8 +436,8 @@ export function ResourceDetailPage({
 
             {/* Content */}
             <div className="flex-1 overflow-auto">
-                <div className="max-w-5xl mx-auto px-8 py-8 space-y-8">
-
+                <div className={isApplication ? "max-w-7xl mx-auto px-8 py-8" : "max-w-5xl mx-auto px-8 py-8"}>
+                    <div className={isApplication ? "grid grid-cols-1 lg:grid-cols-2 gap-8" : "space-y-8"}>
 
                     {/* Details Grid */}
                     <div className="bg-card border border-border/50 rounded-xl p-6 shadow-sm">
@@ -549,6 +546,7 @@ export function ResourceDetailPage({
                             )}
                         </div>
                     )}
+                    </div>
 
                     {/* Edit Environment Variable Dialog */}
                     <Dialog open={editDialogOpen} onOpenChange={setEditDialogOpen}>
