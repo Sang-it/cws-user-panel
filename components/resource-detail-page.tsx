@@ -107,10 +107,12 @@ export function ResourceDetailPage({
           setEnvLoading(true)
           try {
             const data = await apiRequest(`/list-env/${resource.uuid}`) as any[]
-            // Remove duplicates by key, keeping the first occurrence
-            const uniqueEnvs = data.filter((env, index, self) =>
-              index === self.findIndex(e => e.key === env.key)
-            )
+            // Extract only the keys from the response, remove duplicates, and exclude NIXPACKS_NODE_VERSION
+            const uniqueEnvs = data
+              .filter((env, index, self) =>
+                index === self.findIndex(e => e.key === env.key)
+              )
+              .filter(env => env.key !== 'NIXPACKS_NODE_VERSION')
             setEnvVars(uniqueEnvs)
           } catch (error) {
             console.error('Failed to fetch environment variables:', error)
@@ -202,9 +204,11 @@ export function ResourceDetailPage({
 
         // Refresh environment variables
         const data = await apiRequest(`/list-env/${resource.uuid}`) as any[]
-        const uniqueEnvs = data.filter((env, index, self) =>
-          index === self.findIndex(e => e.key === env.key)
-        )
+        const uniqueEnvs = data
+          .filter((env, index, self) =>
+            index === self.findIndex(e => e.key === env.key)
+          )
+          .filter(env => env.key !== 'NIXPACKS_NODE_VERSION')
         setEnvVars(uniqueEnvs)
       } catch (error) {
         toast.error(error instanceof Error ? error.message : "Failed to create environment variables")
@@ -225,12 +229,14 @@ export function ResourceDetailPage({
 
               toast.success(`Environment variable "${envKey}" deleted successfully`)
 
-              // Refresh environment variables
-              const data = await apiRequest(`/list-env/${resource.uuid}`) as any[]
-              const uniqueEnvs = data.filter((env, index, self) =>
-                index === self.findIndex(e => e.key === env.key)
-              )
-              setEnvVars(uniqueEnvs)
+        // Refresh environment variables
+        const data = await apiRequest(`/list-env/${resource.uuid}`) as any[]
+        const uniqueEnvs = data
+          .filter((env, index, self) =>
+            index === self.findIndex(e => e.key === env.key)
+          )
+          .filter(env => env.key !== 'NIXPACKS_NODE_VERSION')
+        setEnvVars(uniqueEnvs)
             } catch (error) {
               toast.error(error instanceof Error ? error.message : "Failed to delete environment variable")
             }
