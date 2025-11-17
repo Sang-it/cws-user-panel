@@ -4,17 +4,16 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { Label } from "@/components/ui/label"
-import { X } from "lucide-react"
+import { X, Loader2 } from "lucide-react"
 import { useState, useEffect } from "react"
 import { toast } from "sonner"
 import { apiRequest, API_ENDPOINTS } from "@/lib/api-config"
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogHeader,
+    DialogTitle,
 } from "@/components/ui/dialog"
 
 interface ResourceDetailPageProps {
@@ -83,18 +82,23 @@ export function ResourceDetailPage({
     onBack,
 }: ResourceDetailPageProps) {
   const [isLoading, setIsLoading] = useState<string | null>(null)
-  const [isStopping, setIsStopping] = useState(false)
-  const [isStarting, setIsStarting] = useState(false)
   const [isDeleting, setIsDeleting] = useState(false)
-  const [envVars, setEnvVars] = useState<any[]>([])
-  const [envLoading, setEnvLoading] = useState(false)
-  const [editDialogOpen, setEditDialogOpen] = useState(false)
-  const [editingEnv, setEditingEnv] = useState<{key: string, value: string} | null>(null)
-  const [envValue, setEnvValue] = useState("")
-  const [updatingEnv, setUpdatingEnv] = useState(false)
-  const [addEnvDialogOpen, setAddEnvDialogOpen] = useState(false)
-  const [envText, setEnvText] = useState("")
-  const [creatingEnvs, setCreatingEnvs] = useState(false)
+    const [envVars, setEnvVars] = useState<any[]>([])
+    const [envLoading, setEnvLoading] = useState(false)
+    const [editDialogOpen, setEditDialogOpen] = useState(false)
+    const [editingEnv, setEditingEnv] = useState<{ key: string, value: string } | null>(null)
+    const [envValue, setEnvValue] = useState("")
+    const [updatingEnv, setUpdatingEnv] = useState(false)
+    const [addEnvDialogOpen, setAddEnvDialogOpen] = useState(false)
+    const [envText, setEnvText] = useState("")
+    const [creatingEnvs, setCreatingEnvs] = useState(false)
+
+    // Helper function to refresh data and go back
+    const refreshAndGoBack = () => {
+        // For now, just go back to the project view to show updated data
+        onBack()
+    }
+
     const resourceType = getResourceType(resource)
     const icon = RESOURCE_ICONS[resource.type || resource.database_type?.split("-")[1]] || "📦"
     // Determine resource type based on available fields
@@ -102,152 +106,29 @@ export function ResourceDetailPage({
 
     // Fetch environment variables for applications
     useEffect(() => {
-      if (isApplication && resource.uuid) {
-        const fetchEnvVars = async () => {
-          setEnvLoading(true)
-          try {
-            const data = await apiRequest(`/list-env/${resource.uuid}`) as any[]
-            // Extract only the keys from the response, remove duplicates, and exclude NIXPACKS_NODE_VERSION
-            const uniqueEnvs = data
-              .filter((env, index, self) =>
-                index === self.findIndex(e => e.key === env.key)
-              )
-              .filter(env => env.key !== 'NIXPACKS_NODE_VERSION')
-            setEnvVars(uniqueEnvs)
-          } catch (error) {
-            console.error('Failed to fetch environment variables:', error)
-            // Don't show error toast as this is supplementary data
-          } finally {
-            setEnvLoading(false)
-          }
-        }
-        fetchEnvVars()
-      }
-    }, [isApplication, resource.uuid])
-
-    const handleEditEnv = (key: string) => {
-      setEditingEnv({ key, value: "" })
-      setEnvValue("")
-      setEditDialogOpen(true)
-    }
-
-    const handleUpdateEnv = async () => {
-      if (!editingEnv) return
-
-      setUpdatingEnv(true)
-      try {
-        await apiRequest(`/update-env/${resource.uuid}`, {
-          method: 'PATCH',
-          body: JSON.stringify({
-            key: editingEnv.key,
-            value: envValue
-          })
-        })
-
-        toast.success(`Environment variable "${editingEnv.key}" updated successfully`)
-        setEditDialogOpen(false)
-        setEditingEnv(null)
-        setEnvValue("")
-
-        // Refresh environment variables
-        const data = await apiRequest(`/list-env/${resource.uuid}`) as any[]
-        const uniqueEnvs = data.filter((env, index, self) =>
-          index === self.findIndex(e => e.key === env.key)
-        )
-        setEnvVars(uniqueEnvs)
-      } catch (error) {
-        toast.error(error instanceof Error ? error.message : "Failed to update environment variable")
-      } finally {
-        setUpdatingEnv(false)
-      }
-    }
-
-    const parseEnvText = (text: string) => {
-      const envs: {key: string, value: string}[] = []
-      const lines = text.split('\n').filter(line => line.trim())
-
-      for (const line of lines) {
-        const trimmedLine = line.trim()
-        if (!trimmedLine || trimmedLine.startsWith('#')) continue
-
-        const equalsIndex = trimmedLine.indexOf('=')
-        if (equalsIndex === -1) continue
-
-        const key = trimmedLine.substring(0, equalsIndex).trim()
-        const value = trimmedLine.substring(equalsIndex + 1).trim()
-
-        if (key && value) {
-          envs.push({ key, value })
-        }
-      }
-
-      return envs
-    }
-
-    const handleCreateEnvs = async () => {
-      const parsedEnvs = parseEnvText(envText)
-      if (parsedEnvs.length === 0) {
-        toast.error("No valid environment variables found")
-        return
-      }
-
-      setCreatingEnvs(true)
-      try {
-        await apiRequest(`/create-env-bulk/${resource.uuid}`, {
-          method: 'POST',
-          body: JSON.stringify(parsedEnvs)
-        })
-
-        toast.success(`Successfully created ${parsedEnvs.length} environment variable(s)`)
-        setAddEnvDialogOpen(false)
-        setEnvText("")
-
-        // Refresh environment variables
-        const data = await apiRequest(`/list-env/${resource.uuid}`) as any[]
-        const uniqueEnvs = data
-          .filter((env, index, self) =>
-            index === self.findIndex(e => e.key === env.key)
-          )
-          .filter(env => env.key !== 'NIXPACKS_NODE_VERSION')
-        setEnvVars(uniqueEnvs)
-      } catch (error) {
-        toast.error(error instanceof Error ? error.message : "Failed to create environment variables")
-      } finally {
-        setCreatingEnvs(false)
-      }
-    }
-
-    const handleDeleteEnv = (envUuid: string, envKey: string) => {
-      toast(`Delete environment variable "${envKey}"?`, {
-        action: {
-          label: "Delete",
-          onClick: async () => {
-            try {
-              await apiRequest(`/delete-env/${resource.uuid}/${envUuid}`, {
-                method: 'DELETE'
-              })
-
-              toast.success(`Environment variable "${envKey}" deleted successfully`)
-
-        // Refresh environment variables
-        const data = await apiRequest(`/list-env/${resource.uuid}`) as any[]
-        const uniqueEnvs = data
-          .filter((env, index, self) =>
-            index === self.findIndex(e => e.key === env.key)
-          )
-          .filter(env => env.key !== 'NIXPACKS_NODE_VERSION')
-        setEnvVars(uniqueEnvs)
-            } catch (error) {
-              toast.error(error instanceof Error ? error.message : "Failed to delete environment variable")
+        if (isApplication && resource.uuid) {
+            const fetchEnvVars = async () => {
+                setEnvLoading(true)
+                try {
+                    const data = await apiRequest(`/list-env/${resource.uuid}`) as any[]
+                    // Extract only the keys from the response, remove duplicates, and exclude NIXPACKS_NODE_VERSION
+                    const uniqueEnvs = data
+                        .filter((env, index, self) =>
+                            index === self.findIndex(e => e.key === env.key)
+                        )
+                        .filter(env => env.key !== 'NIXPACKS_NODE_VERSION')
+                    setEnvVars(uniqueEnvs)
+                } catch (error) {
+                    // console.error('Failed to fetch environment variables:', error)
+                    // Show error toast for environment variable fetch failures
+                    toast.error('Failed to load environment variables')
+                } finally {
+                    setEnvLoading(false)
+                }
             }
-          },
-        },
-        cancel: {
-          label: "Cancel",
-          onClick: () => {},
-        },
-      })
-    }
+            fetchEnvVars()
+        }
+    }, [isApplication, resource.uuid])
 
     const handleAction = async (action: 'start' | 'stop' | 'delete') => {
         const resourceId = resource.uuid || resource.id
@@ -262,7 +143,7 @@ export function ResourceDetailPage({
                 },
                 cancel: {
                     label: "Cancel",
-                    onClick: () => {},
+                    onClick: () => { },
                 },
             })
             return
@@ -274,8 +155,6 @@ export function ResourceDetailPage({
 
     const performAction = async (action: 'start' | 'stop' | 'delete', resourceId: string, resourceType: string) => {
         setIsLoading(action)
-
-        toast.info(`${action.charAt(0).toUpperCase() + action.slice(1)}ing ${resourceType}... This may take up to a minute to complete.`)
 
         try {
             // Determine HTTP method based on action and resource type
@@ -295,37 +174,153 @@ export function ResourceDetailPage({
                 method,
             })
 
-            if (action === 'stop') {
-                // For stop operations, disable button for 10 seconds
-                setIsStopping(true)
-                setTimeout(() => {
-                    setIsStopping(false)
-                    window.location.reload()
-                }, 10000)
-            } else if (action === 'start') {
-                // For start operations, disable button for 10 seconds
-                setIsStarting(true)
-                setTimeout(() => {
-                    setIsStarting(false)
-                    window.location.reload()
-                }, 10000)
+            if (action === 'start') {
+                toast.success(`${resourceType} start queued successfully`)
+                refreshAndGoBack()
+            } else if (action === 'stop') {
+                toast.success(`${resourceType} stop queued successfully`)
+                refreshAndGoBack()
             } else if (action === 'delete') {
-                // For delete operations, disable button for 10 seconds
+                // For delete operations, disable button for 5 seconds
                 setIsDeleting(true)
                 setTimeout(() => {
                     setIsDeleting(false)
-                    window.location.reload()
-                }, 10000)
+                    refreshAndGoBack()
+                }, 5000)
             } else {
                 // For all other actions, refresh immediately
-                window.location.reload()
+                refreshAndGoBack()
             }
         } catch (error) {
-            console.error(`Error ${action}ing ${resourceType}:`, error)
+            // console.error(`Error ${action}ing ${resourceType}:`, error)
             toast.error(`Failed to ${action} ${resourceType}: ${error instanceof Error ? error.message : 'Unknown error'}`)
         } finally {
             setIsLoading(null)
         }
+    }
+
+    const handleEditEnv = (key: string) => {
+        setEditingEnv({ key, value: "" })
+        setEnvValue("")
+        setEditDialogOpen(true)
+    }
+
+    const handleUpdateEnv = async () => {
+        if (!editingEnv) return
+
+        setUpdatingEnv(true)
+        try {
+            await apiRequest(`/update-env/${resource.uuid}`, {
+                method: 'PATCH',
+                body: JSON.stringify({
+                    key: editingEnv.key,
+                    value: envValue
+                })
+            })
+
+            toast.success(`Environment variable "${editingEnv.key}" updated successfully`)
+            setEditDialogOpen(false)
+            setEditingEnv(null)
+            setEnvValue("")
+
+            // Refresh environment variables
+            const data = await apiRequest(`/list-env/${resource.uuid}`) as any[]
+            const uniqueEnvs = data
+                .filter((env, index, self) =>
+                    index === self.findIndex(e => e.key === env.key)
+                )
+                .filter(env => env.key !== 'NIXPACKS_NODE_VERSION')
+            setEnvVars(uniqueEnvs)
+        } catch (error) {
+            toast.error(error instanceof Error ? error.message : "Failed to update environment variable")
+        } finally {
+            setUpdatingEnv(false)
+        }
+    }
+
+    const parseEnvText = (text: string) => {
+        const envs: { key: string, value: string }[] = []
+        const lines = text.split('\n').filter(line => line.trim())
+
+        for (const line of lines) {
+            const trimmedLine = line.trim()
+            if (!trimmedLine || trimmedLine.startsWith('#')) continue
+
+            const equalsIndex = trimmedLine.indexOf('=')
+            if (equalsIndex === -1) continue
+
+            const key = trimmedLine.substring(0, equalsIndex).trim()
+            const value = trimmedLine.substring(equalsIndex + 1).trim()
+
+            if (key && value) {
+                envs.push({ key, value })
+            }
+        }
+
+        return envs
+    }
+
+    const handleCreateEnvs = async () => {
+        const parsedEnvs = parseEnvText(envText)
+        if (parsedEnvs.length === 0) {
+            toast.error("No valid environment variables found")
+            return
+        }
+
+        setCreatingEnvs(true)
+        try {
+            await apiRequest(`/create-env-bulk/${resource.uuid}`, {
+                method: 'POST',
+                body: JSON.stringify(parsedEnvs)
+            })
+
+            toast.success(`Successfully created ${parsedEnvs.length} environment variable(s)`)
+            setAddEnvDialogOpen(false)
+            setEnvText("")
+
+            // Refresh environment variables
+            const data = await apiRequest(`/list-env/${resource.uuid}`) as any[]
+            const uniqueEnvs = data
+                .filter((env, index, self) =>
+                    index === self.findIndex(e => e.key === env.key)
+                )
+                .filter(env => env.key !== 'NIXPACKS_NODE_VERSION')
+            setEnvVars(uniqueEnvs)
+        } catch (error) {
+            toast.error(error instanceof Error ? error.message : "Failed to create environment variables")
+        } finally {
+            setCreatingEnvs(false)
+        }
+    }
+
+    const handleDeleteEnv = async (envUuid: string, envKey: string) => {
+        toast(`Delete environment variable "${envKey}"?`, {
+            action: {
+                label: "Delete",
+                onClick: async () => {
+                    try {
+                        await apiRequest(`/delete-env/${resource.uuid}/${envUuid}`, {
+                            method: 'DELETE'
+                        })
+
+                        toast.success(`Environment variable "${envKey}" deleted successfully`)
+
+                        // Refresh environment variables
+                        const data = await apiRequest(`/list-env/${resource.uuid}`) as any[]
+                        const uniqueEnvs = data.filter((env, index, self) =>
+                            index === self.findIndex(e => e.key === env.key)
+                        ).filter(env => env.key !== 'NIXPACKS_NODE_VERSION')
+                        setEnvVars(uniqueEnvs)
+                    } catch (error) {
+                        toast.error(error instanceof Error ? error.message : "Failed to delete environment variable")
+                    }
+                },
+            },
+            cancel: {
+                label: "Cancel",
+                onClick: () => { },
+            },
+        })
     }
 
     const importantFields = [
@@ -376,26 +371,33 @@ export function ResourceDetailPage({
                                 variant="outline"
                                 size="sm"
                                 onClick={() => handleAction('start')}
-                                disabled={isLoading !== null || isStopping || isStarting || isDeleting}
+                                disabled={isLoading !== null || (resource.status && resource.status.toLowerCase().includes('running'))}
                             >
-                                {isLoading === 'start' ? 'Starting...' : isStarting ? 'Starting...' : 'Start'}
+                                {isLoading === 'start' ? 'Starting...' : 'Start'}
                             </Button>
                         </div>
                         <Button
                             variant="outline"
                             size="sm"
                             onClick={() => handleAction('stop')}
-                            disabled={isLoading !== null || isStopping || isStarting || isDeleting}
+                            disabled={isLoading !== null || (resource.status && resource.status.toLowerCase().includes('exited'))}
                         >
-                            {isLoading === 'stop' ? 'Stopping...' : isStopping ? 'Stopping...' : 'Stop'}
+                            {isLoading === 'stop' ? 'Stopping...' : 'Stop'}
                         </Button>
                         <Button
                             variant="destructive"
                             size="sm"
                             onClick={() => handleAction('delete')}
-                            disabled={isLoading !== null || isStopping || isStarting || isDeleting}
+                            disabled={isLoading !== null}
                         >
-                            {isLoading === 'delete' ? 'Deleting...' : isDeleting ? 'Deleting...' : 'Delete'}
+                            {isLoading === 'delete' || isDeleting ? (
+                                <>
+                                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                    Deleting...
+                                </>
+                            ) : (
+                                'Delete'
+                            )}
                         </Button>
                     </div>
                 )}
@@ -528,154 +530,154 @@ export function ResourceDetailPage({
                                         </div>
                                     )}
                                 </div>
-                             </div>
-                         )}
+                            </div>
+                        )}
 
-                     {/* Environment Variables - Only for applications */}
-                     {isApplication && (
-                         <div className="border-t pt-8">
-                             <div className="flex items-center justify-between mb-4">
-                                 <h2 className="text-lg font-semibold">Environment Variables</h2>
-                                 <Button
-                                     size="sm"
-                                     onClick={() => setAddEnvDialogOpen(true)}
-                                 >
-                                     Add Variables
-                                 </Button>
-                             </div>
-                             {envLoading ? (
-                                 <p className="text-sm text-muted-foreground">Loading environment variables...</p>
-                             ) : envVars.length > 0 ? (
-                                 <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
-                                     {envVars.map((env, index) => (
-                                         <div
-                                             key={env.uuid || index}
-                                             className="bg-muted p-3 rounded group relative"
-                                         >
-                                             <div
-                                                 className="cursor-pointer"
-                                                 onClick={() => handleEditEnv(env.key)}
-                                             >
-                                                 <p className="text-xs font-mono text-foreground">
-                                                     {env.key}
-                                                 </p>
-                                             </div>
-                                             <Button
-                                                 variant="ghost"
-                                                 size="sm"
-                                                 className="absolute -top-2 -right-2 h-6 w-6 p-0 opacity-0 group-hover:opacity-100 transition-opacity bg-destructive hover:bg-destructive/80"
-                                                 onClick={(e) => {
-                                                   e.stopPropagation()
-                                                   handleDeleteEnv(env.uuid, env.key)
-                                                 }}
-                                             >
-                                                 <X className="h-3 w-3" />
-                                             </Button>
-                                         </div>
-                                     ))}
-                                 </div>
-                             ) : (
-                                 <p className="text-sm text-muted-foreground">No environment variables found.</p>
-                             )}
-                         </div>
-                     )}
+                    {/* Environment Variables - Only for applications */}
+                    {isApplication && (
+                        <div className="border-t pt-8">
+                            <div className="flex items-center justify-between mb-4">
+                                <h2 className="text-lg font-semibold">Environment Variables</h2>
+                                <Button
+                                    size="sm"
+                                    onClick={() => setAddEnvDialogOpen(true)}
+                                >
+                                    Add Variables
+                                </Button>
+                            </div>
+                            {envLoading ? (
+                                <p className="text-sm text-muted-foreground">Loading environment variables...</p>
+                            ) : envVars.length > 0 ? (
+                                <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
+                                    {envVars.map((env, index) => (
+                                        <div
+                                            key={env.uuid || index}
+                                            className="bg-muted p-3 rounded group relative"
+                                        >
+                                            <div
+                                                className="cursor-pointer"
+                                                onClick={() => handleEditEnv(env.key)}
+                                            >
+                                                <p className="text-xs font-mono text-foreground">
+                                                    {env.key}
+                                                </p>
+                                            </div>
+                                            <Button
+                                                variant="ghost"
+                                                size="sm"
+                                                className="absolute -top-2 -right-2 h-6 w-6 p-0 opacity-0 group-hover:opacity-100 transition-opacity bg-destructive hover:bg-destructive/80"
+                                                onClick={(e) => {
+                                                    e.stopPropagation()
+                                                    handleDeleteEnv(env.uuid, env.key)
+                                                }}
+                                            >
+                                                <X className="h-3 w-3" />
+                                            </Button>
+                                        </div>
+                                    ))}
+                                </div>
+                            ) : (
+                                <p className="text-sm text-muted-foreground">No environment variables found.</p>
+                            )}
+                        </div>
+                    )}
 
-                     {/* Edit Environment Variable Dialog */}
-                     <Dialog open={editDialogOpen} onOpenChange={setEditDialogOpen}>
-                         <DialogContent className="max-w-md">
-                             <DialogHeader>
-                                 <DialogTitle>Edit Environment Variable</DialogTitle>
-                                 <DialogDescription>
-                                     Update the value for environment variable "{editingEnv?.key}"
-                                 </DialogDescription>
-                             </DialogHeader>
-                             <div className="space-y-4">
-                                 <div className="space-y-2">
-                                     <Label htmlFor="env-key">Key</Label>
-                                     <Input
-                                         id="env-key"
-                                         value={editingEnv?.key || ""}
-                                         disabled
-                                         className="bg-muted"
-                                     />
-                                 </div>
-                                 <div className="space-y-2">
-                                     <Label htmlFor="env-value">Value</Label>
-                                     <Input
-                                         id="env-value"
-                                         placeholder="Enter new value"
-                                         value={envValue}
-                                         onChange={(e) => setEnvValue(e.target.value)}
-                                         disabled={updatingEnv}
-                                     />
-                                 </div>
-                                 <div className="flex justify-end gap-2 pt-4">
-                                     <Button
-                                         variant="outline"
-                                         onClick={() => setEditDialogOpen(false)}
-                                         disabled={updatingEnv}
-                                     >
-                                         Cancel
-                                     </Button>
-                                     <Button
-                                         onClick={handleUpdateEnv}
-                                         disabled={updatingEnv}
-                                     >
-                                         {updatingEnv ? "Updating..." : "Update"}
-                                     </Button>
-                                 </div>
-                             </div>
-                         </DialogContent>
-                     </Dialog>
+                    {/* Edit Environment Variable Dialog */}
+                    <Dialog open={editDialogOpen} onOpenChange={setEditDialogOpen}>
+                        <DialogContent className="max-w-md">
+                            <DialogHeader>
+                                <DialogTitle>Edit Environment Variable</DialogTitle>
+                                <DialogDescription>
+                                    Update the value for environment variable "{editingEnv?.key}"
+                                </DialogDescription>
+                            </DialogHeader>
+                            <div className="space-y-4">
+                                <div className="space-y-2">
+                                    <Label htmlFor="env-key">Key</Label>
+                                    <Input
+                                        id="env-key"
+                                        value={editingEnv?.key || ""}
+                                        disabled
+                                        className="bg-muted"
+                                    />
+                                </div>
+                                <div className="space-y-2">
+                                    <Label htmlFor="env-value">Value</Label>
+                                    <Input
+                                        id="env-value"
+                                        placeholder="Enter new value"
+                                        value={envValue}
+                                        onChange={(e) => setEnvValue(e.target.value)}
+                                        disabled={updatingEnv}
+                                    />
+                                </div>
+                                <div className="flex justify-end gap-2 pt-4">
+                                    <Button
+                                        variant="outline"
+                                        onClick={() => setEditDialogOpen(false)}
+                                        disabled={updatingEnv}
+                                    >
+                                        Cancel
+                                    </Button>
+                                    <Button
+                                        onClick={handleUpdateEnv}
+                                        disabled={updatingEnv}
+                                    >
+                                        {updatingEnv ? "Updating..." : "Update"}
+                                    </Button>
+                                </div>
+                            </div>
+                        </DialogContent>
+                    </Dialog>
 
-                     {/* Add Environment Variables Dialog */}
-                     <Dialog open={addEnvDialogOpen} onOpenChange={setAddEnvDialogOpen}>
-                         <DialogContent className="max-w-lg">
-                             <DialogHeader>
-                                 <DialogTitle>Add Environment Variables</DialogTitle>
-                                 <DialogDescription>
-                                     Enter environment variables in KEY=VALUE format, one per line.
-                                     Lines starting with # will be ignored.
-                                 </DialogDescription>
-                             </DialogHeader>
-                             <div className="space-y-4">
-                                 <div className="space-y-2">
-                                     <Label htmlFor="env-text">Environment Variables</Label>
-                                     <Textarea
-                                         id="env-text"
-                                         placeholder={`MONGO_URI=mongodb://localhost:27017/myapp
+                    {/* Add Environment Variables Dialog */}
+                    <Dialog open={addEnvDialogOpen} onOpenChange={setAddEnvDialogOpen}>
+                        <DialogContent className="max-w-lg">
+                            <DialogHeader>
+                                <DialogTitle>Add Environment Variables</DialogTitle>
+                                <DialogDescription>
+                                    Enter environment variables in KEY=VALUE format, one per line.
+                                    Lines starting with # will be ignored.
+                                </DialogDescription>
+                            </DialogHeader>
+                            <div className="space-y-4">
+                                <div className="space-y-2">
+                                    <Label htmlFor="env-text">Environment Variables</Label>
+                                    <Textarea
+                                        id="env-text"
+                                        placeholder={`MONGO_URI=mongodb://localhost:27017/myapp
 PORT=3000
 NODE_ENV=development`}
-                                         value={envText}
-                                         onChange={(e) => setEnvText(e.target.value)}
-                                         disabled={creatingEnvs}
-                                         rows={8}
-                                         className="font-mono text-sm"
-                                     />
-                                 </div>
-                                 <div className="text-sm text-muted-foreground">
-                                     Example format: KEY=value
-                                 </div>
-                                 <div className="flex justify-end gap-2 pt-4">
-                                     <Button
-                                         variant="outline"
-                                         onClick={() => setAddEnvDialogOpen(false)}
-                                         disabled={creatingEnvs}
-                                     >
-                                         Cancel
-                                     </Button>
-                                     <Button
-                                         onClick={handleCreateEnvs}
-                                         disabled={creatingEnvs || !envText.trim()}
-                                     >
-                                         {creatingEnvs ? "Creating..." : "Create Variables"}
-                                     </Button>
-                                 </div>
-                             </div>
-                         </DialogContent>
-                     </Dialog>
-                 </div>
-             </div>
-         </div>
-     )
+                                        value={envText}
+                                        onChange={(e) => setEnvText(e.target.value)}
+                                        disabled={creatingEnvs}
+                                        rows={8}
+                                        className="font-mono text-sm"
+                                    />
+                                </div>
+                                <div className="text-sm text-muted-foreground">
+                                    Example format: KEY=value
+                                </div>
+                                <div className="flex justify-end gap-2 pt-4">
+                                    <Button
+                                        variant="outline"
+                                        onClick={() => setAddEnvDialogOpen(false)}
+                                        disabled={creatingEnvs}
+                                    >
+                                        Cancel
+                                    </Button>
+                                    <Button
+                                        onClick={handleCreateEnvs}
+                                        disabled={creatingEnvs || !envText.trim()}
+                                    >
+                                        {creatingEnvs ? "Creating..." : "Create Variables"}
+                                    </Button>
+                                </div>
+                            </div>
+                        </DialogContent>
+                    </Dialog>
+                </div>
+            </div>
+        </div>
+    )
 }

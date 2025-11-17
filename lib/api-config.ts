@@ -72,7 +72,7 @@ export async function apiRequest<T = unknown>(
         if (response.status === 401 && typeof window !== 'undefined') {
             window.location.href = '/login'
         }
-        throw new Error(`API request failed: ${response.statusText}`)
+        throw new Error(`${response.statusText}`)
     }
 
     return response.json()

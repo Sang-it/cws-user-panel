@@ -1,5 +1,6 @@
 "use client"
 
+import { useState } from "react"
 import ResourceTable from "./resource-table"
 import { CreateApplicationDialog } from "./create-application-dialog"
 import { CreateDatabaseDialog } from "./create-database-dialog"
@@ -10,9 +11,11 @@ interface ProjectDetailProps {
 }
 
 export default function ProjectDetail({ projectId, onSelectResource }: ProjectDetailProps) {
+  const [refetchTrigger, setRefetchTrigger] = useState(0)
+
   const handleResourceCreated = () => {
-    // Refresh the resource table
-    window.location.reload()
+    // Trigger a refetch of the resource table
+    setRefetchTrigger(prev => prev + 1)
   }
 
   return (
@@ -32,7 +35,7 @@ export default function ProjectDetail({ projectId, onSelectResource }: ProjectDe
           />
         </div>
       </div>
-      <ResourceTable projectId={projectId} onSelectResource={onSelectResource} />
+      <ResourceTable projectId={projectId} onSelectResource={onSelectResource} refetchTrigger={refetchTrigger} />
     </div>
   )
 }

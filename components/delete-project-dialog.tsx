@@ -47,7 +47,9 @@ export function DeleteProjectDialog({
       })
 
       if (!response.ok) {
-        toast.error("Failed to delete project")
+        const errorData = await response.json().catch(() => ({}))
+        const errorMessage = errorData.error || `Failed to delete project (HTTP ${response.status})`
+        toast.error(errorMessage)
         setIsLoading(false)
         return
       }
@@ -56,7 +58,8 @@ export function DeleteProjectDialog({
 
       onProjectDeleted()
     } catch (error) {
-      toast.error("Failed to delete project")
+      const errorMessage = error instanceof Error ? error.message : "Failed to delete project"
+      toast.error(errorMessage)
       setIsLoading(false)
     }
   }

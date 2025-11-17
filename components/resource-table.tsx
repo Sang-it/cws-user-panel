@@ -1,7 +1,9 @@
 "use client"
 
 import { useFetch } from "@/hooks/use-fetch"
-import { useMemo, useState } from "react"
+import { useMemo, useState, useEffect } from "react"
+import { RefreshCw } from "lucide-react"
+import { Button } from "@/components/ui/button"
 import { ResourceRowSkeleton } from "@/components/ui/skeleton-rows"
 import { ErrorMessages } from "@/lib/error-messages"
 
@@ -17,6 +19,7 @@ interface Resource {
 interface ResourceTableProps {
   projectId: string
   onSelectResource: (resource: any) => void
+  refetchTrigger?: number
 }
 
 interface BaseResource {
@@ -117,8 +120,15 @@ function parseProjectResources(data: ProjectResourcesResponse | null): Resource[
   return resources
 }
 
-export default function ResourceTable({ projectId, onSelectResource }: ResourceTableProps) {
-  const { data, isLoading, error } = useFetch<ProjectResourcesResponse>(`/api/projects/${projectId}/resources`)
+export default function ResourceTable({ projectId, onSelectResource, refetchTrigger }: ResourceTableProps) {
+  const { data, isLoading, error, refetch } = useFetch<ProjectResourcesResponse>(`/api/projects/${projectId}/resources`)
+
+  // Trigger refetch when refetchTrigger changes
+  useEffect(() => {
+    if (refetchTrigger && refetchTrigger > 0) {
+      refetch()
+    }
+  }, [refetchTrigger, refetch])
   
   const resources = useMemo(() => 
     parseProjectResources(data),
@@ -133,9 +143,21 @@ export default function ResourceTable({ projectId, onSelectResource }: ResourceT
           <h3 className="text-sm font-medium text-muted-foreground">
             Project Resources
           </h3>
-          <span className="text-xs text-muted-foreground">
-            {isLoading ? "Loading..." : `${resources.length} item${resources.length !== 1 ? "s" : ""}`}
-          </span>
+          <div className="flex items-center gap-3">
+            <span className="text-xs text-muted-foreground">
+              {isLoading ? "Loading..." : `${resources.length} item${resources.length !== 1 ? "s" : ""}`}
+            </span>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => refetch()}
+              disabled={isLoading}
+              className="h-8 w-8 p-0"
+              title="Refresh resources"
+            >
+              <RefreshCw className={`h-4 w-4 ${isLoading ? 'animate-spin' : ''}`} />
+            </Button>
+          </div>
         </div>
       </div>
 

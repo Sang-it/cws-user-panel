@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
-import { ChevronDown, ChevronRight } from "lucide-react"
+import { ChevronDown, ChevronRight, Loader2 } from "lucide-react"
 import {
     Dialog,
     DialogContent,
@@ -106,36 +106,32 @@ export function CreateDatabaseDialog({ projectId, onDatabaseCreated }: CreateDat
                 body: JSON.stringify(databaseData),
             })
 
-            toast.success("Database created successfully")
+            toast.success("Application created successfully.")
 
-            // Set creating state and disable buttons for 10 seconds
-            setIsCreating(true)
-            setTimeout(() => {
-                setIsCreating(false)
-                // Reset form
-                setFormData({
-                    database_type: "mongodb",
-                    name: "",
-                    description: "",
-                    is_public: false,
-                    public_port: "",
-                    // PostgreSQL specific
-                    postgres_user: "",
-                    postgres_password: "",
-                    postgres_db: "",
-                    postgres_initdb_args: "",
-                    postgres_host_auth_method: "",
-                    postgres_conf: "",
-                    // Redis specific
-                    redis_password: "",
-                    redis_conf: "",
-                    // MongoDB specific
-                    mongo_conf: "",
-                    mongo_initdb_root_username: "",
-                })
-                setOpen(false)
-                onDatabaseCreated()
-            }, 10000)
+            setIsCreating(false)
+            // Reset form
+            setFormData({
+                database_type: "mongodb",
+                name: "",
+                description: "",
+                is_public: false,
+                public_port: "",
+                // PostgreSQL specific
+                postgres_user: "",
+                postgres_password: "",
+                postgres_db: "",
+                postgres_initdb_args: "",
+                postgres_host_auth_method: "",
+                postgres_conf: "",
+                // Redis specific
+                redis_password: "",
+                redis_conf: "",
+                // MongoDB specific
+                mongo_conf: "",
+                mongo_initdb_root_username: "",
+            })
+            setOpen(false)
+            onDatabaseCreated()
         } catch (error) {
             toast.error(error instanceof Error ? error.message : "Failed to create database")
         } finally {
@@ -385,7 +381,14 @@ export function CreateDatabaseDialog({ projectId, onDatabaseCreated }: CreateDat
                             onClick={handleCreateDatabase}
                             disabled={isLoading || isCreating || !formData.database_type}
                         >
-                            {isLoading ? "Creating..." : isCreating ? "Creating..." : "Create"}
+                            {isLoading || isCreating ? (
+                                <>
+                                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                    Creating...
+                                </>
+                            ) : (
+                                "Create"
+                            )}
                         </Button>
                     </div>
                 </div>
